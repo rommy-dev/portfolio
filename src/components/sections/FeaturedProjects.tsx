@@ -74,7 +74,7 @@ export function FeaturedProjects({
                         width={1200}
                         height={760}
                         sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 42vw"
-                        className="h-full w-full object-cover grayscale contrast-[1.04] brightness-[0.9] saturate-0 transition-transform duration-500 group-hover:scale-[1.02]"
+                        className="h-full w-full object-cover grayscale transition duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] group-hover:grayscale-0"
                       />
                     </div>
                   </div>
