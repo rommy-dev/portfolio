@@ -1,0 +1,179 @@
+---
+title: "Tsenako"
+description: "Pour le service client d'une boutique en ligne : un assistant répond aux questions courantes et suit les commandes, puis passe la main à un conseiller humain avec tout l'historique, en temps réel."
+audience: "Clients d'une boutique en ligne, conseillers du service client et administrateur (boutique fictive à Madagascar)."
+problem: "Un service client reçoit surtout les mêmes questions (livraison, paiement, suivi de commande), mais un client bloqué doit pouvoir parler à un humain sans tout répéter. Il faut automatiser les réponses simples, savoir quand l'assistant ne comprend pas, et garder la trace de chaque échange."
+outcome: "Projet académique de Master 1 : application complète qui se lance en local avec Docker Compose, 441 tests automatisés qui passent, aucun utilisateur réel."
+tech: ["Python", "FastAPI", "Rasa", "React", "TypeScript", "Docker"]
+hosting: ["Local (Docker Compose)"]
+category: "Fullstack"
+year: "2026"
+status: "Livré"
+period: "novembre–décembre 2026"
+context: "académique"
+team: "seul"
+role: "Conception (états, événements, intentions), backend FastAPI, assistant Rasa, interface React, tests et conteneurisation Docker."
+access: "code"
+githubUrl: "https://github.com/rommy-dev/customer-support-chatbot"
+demoUrl: null
+demoLabel: null
+coldStartNotice: null
+demoAccount: null
+metrics:
+  - value: "441"
+    label: "tests automatisés qui passent (backend, actions Rasa, frontend)"
+    source: "https://github.com/rommy-dev/customer-support-chatbot#tests"
+    note: "pytest et vitest, exécutés le 10/12/2026"
+  - value: "14 / 14"
+    label: "scénarios de dialogue Rasa corrects"
+    source: "https://github.com/rommy-dev/customer-support-chatbot/blob/main/docs/tests/test-rasa.md"
+    note: "rasa test core, 28/11/2026"
+  - value: "0,80"
+    label: "de F1 sur les intentions (0,65 avant enrichissement des données)"
+    source: "https://github.com/rommy-dev/customer-support-chatbot/blob/main/docs/tests/test-rasa.md"
+    note: "validation croisée en 5 plis, 28/11/2026"
+  - value: "13"
+    label: "types d'événements publiés sur le bus"
+    source: "https://github.com/rommy-dev/customer-support-chatbot/blob/main/backend/app/events/types.py"
+  - value: "8"
+    label: "états d'une conversation, transitions décrites dans une seule table"
+    source: "https://github.com/rommy-dev/customer-support-chatbot/blob/main/backend/app/domain/state_machine.py"
+screenshots:
+  - src: "/projects/tsenako/screenshots/screenshot-1.webp"
+    alt: "Espace conseiller : interrupteur de disponibilité, file d'attente et conversation reprise après l'assistant, avec le suivi de commande déjà fait par le bot"
+    caption: "Le conseiller reprend la conversation et voit tout ce que le client a dit à l'assistant."
+    date: "décembre 2026"
+  - src: "/projects/tsenako/screenshots/screenshot-2.webp"
+    alt: "Espace client : deux messages incompris, une demande de reformulation puis le transfert à un conseiller"
+    caption: "Deux messages incompris de suite : l'assistant demande de reformuler, puis transfère à un conseiller."
+    date: "décembre 2026"
+  - src: "/projects/tsenako/screenshots/screenshot-3.webp"
+    alt: "Conversation avec l'assistant : réponse sur les moyens de paiement puis statut de la commande CMD-10015"
+    caption: "Réponse tirée de la FAQ, puis suivi d'une commande par son numéro."
+    date: "décembre 2026"
+  - src: "/projects/tsenako/screenshots/screenshot-4.webp"
+    alt: "Tableau de bord administrateur : activité, équipe du service client, part résolue par l'assistant, satisfaction, intentions et motifs d'escalade"
+    caption: "Tableau de bord de l'administrateur, calculé à partir de la base de démonstration."
+    date: "décembre 2026"
+  - src: "/projects/tsenako/screenshots/screenshot-5.webp"
+    alt: "Chronologie d'une conversation dans le journal : chaque événement horodaté avec son auteur et son type technique"
+    caption: "Journal d'une conversation : chaque événement du bus, horodaté, avec son auteur."
+    date: "décembre 2026"
+  - src: "/projects/tsenako/screenshots/screenshot-6.webp"
+    alt: "Page d'accueil de la boutique Tsenako avec des produits éclairés sur fond sombre et les six thèmes de l'assistant"
+    caption: "Vitrine publique de la boutique fictive (catalogue sans panier ni paiement)."
+    date: "décembre 2026"
+cover: "/projects/tsenako/screenshots/screenshot-1.webp"
+diagram:
+  src: "/projects/tsenako/architecture.svg"
+  alt: "Le navigateur appelle le backend FastAPI en REST et reçoit les événements par WebSocket ; le backend publie sur un bus d'événements (journal, machine à états, affectation, diffusion), écrit dans SQLite et interroge le serveur Rasa, dont le serveur d'actions lit la FAQ et appelle l'API des commandes"
+decisions:
+  - choix: "Le backend sert d'orchestrateur : il appelle Rasa, lit l'intention et la confiance dans le tracker, puis publie des événements sur un bus interne auquel s'abonnent le journal, la machine à états, l'affectation et la diffusion WebSocket."
+    alternatives: "Laisser le navigateur parler directement au serveur Rasa, et gérer l'escalade dans les actions Rasa."
+    raison: "Un seul point d'entrée pour le navigateur, une règle d'escalade appliquée et journalisée côté serveur, et des fonctions ajoutées comme de nouveaux abonnés sans toucher aux services."
+limitations:
+  - "Le F1 de 0,80 est probablement un peu optimiste : une partie des exemples ajoutés se ressemblent, et aucun message de vrai client n'a été testé."
+  - "L'assistant ne comprend que le français et les sujets prévus ; ce n'est pas une IA générative."
+  - "SQLite et un bus d'événements en mémoire : l'application est pensée pour une seule instance."
+  - "Ni l'assistant ni les conseillers ne peuvent modifier ou annuler une commande dans l'application."
+  - "Pas de démo en ligne : le projet se lance en local, et la limitation des tentatives de connexion n'existe que derrière le nginx de l'image Docker."
+featured: false
+listed: true
+order: 4
+---
+
+## Résumé
+
+<Summary />
+
+## Aperçu
+
+<Gallery />
+
+## Problème
+
+Le service client d'une boutique en ligne répond surtout aux mêmes questions : délais de livraison, moyens de paiement, statut d'une commande. Un assistant peut les traiter, à condition de savoir quand il ne comprend pas. Le client doit alors parler à un humain sans tout répéter, et l'équipe doit pouvoir relire ce qui s'est passé dans chaque conversation.
+
+Tsenako (« mon marché » en malgache) est une boutique fictive, prix en Ariary, construite pour le module de programmation événementielle du Master 1.
+
+## Ma contribution
+
+Projet académique réalisé seul, du 26 novembre au 10 décembre 2026 (111 commits hors fusions) : conception (machine à états, catalogue d'événements, intentions), backend FastAPI, assistant Rasa, interface React des trois rôles, tests et conteneurisation Docker.
+
+## Solution
+
+**Pour le client**
+
+- Un assistant qui propose six thèmes (livraison, commande, retour, paiement, compte, horaires) et répond depuis une base de 30 questions-réponses en JSON.
+- Le suivi d'une commande par son numéro, limité aux commandes du client connecté.
+- Le transfert à un conseiller sur demande, en cas de réclamation, ou après deux messages incompris.
+- La reprise de la conversation à la reconnexion, l'historique en lecture seule et une note de satisfaction à la clôture.
+
+**Pour le conseiller**
+
+- Un interrupteur de disponibilité et une file d'attente mise à jour en direct.
+- L'affectation automatique au conseiller disponible le moins chargé.
+- Tout l'échange avec l'assistant visible avant de répondre.
+
+**Pour l'administrateur**
+
+- Un tableau de bord : activité, performance de l'équipe, part résolue par l'assistant, satisfaction, intentions et motifs d'escalade.
+- Un journal filtrable et la chronologie de chaque conversation.
+- La gestion des comptes conseillers et administrateurs.
+
+## Résultats
+
+<Metrics />
+
+Pas de données d'usage réel : la boutique, ses clients et ses commandes sont fictifs.
+
+## Essayer
+
+Pas de démo en ligne : l'application se lance en local avec Docker Compose (`docker compose up --build`, puis `http://localhost:5173`). Le premier build entraîne le modèle Rasa et remplit une base de démonstration avec des comptes client, conseiller et administrateur. Les étapes et les comptes sont détaillés dans le [README](https://github.com/rommy-dev/customer-support-chatbot#lancer-le-projet).
+
+## Détails techniques
+
+<TechDetails>
+
+### Décision clé et alternatives écartées
+
+<KeyDecisions />
+
+### Architecture
+
+<Diagram />
+
+Le navigateur envoie ses messages en REST et reçoit tout le reste par WebSocket. Pour chaque message, le backend appelle Rasa, lit l'intention et la confiance dans le tracker de la conversation, puis publie `nlu.understood` ou `nlu.low_confidence` (seuil de 0,4). La machine à états, abonnée au bus, applique la transition : un premier échec fait passer la conversation en clarification, un second l'envoie en attente d'un conseiller. Toute transition absente de la table est refusée.
+
+Rasa 3.6 impose Python 3.10 et des dépendances incompatibles avec FastAPI et Pydantic v2 : l'assistant et le backend sont deux projets Python séparés, qui ne communiquent qu'en HTTP.
+
+Un composant Rasa ajouté au pipeline classe comme incompris un message dont aucun mot ne figure dans le vocabulaire d'entraînement. Avant lui, `qsdfghjk` était reconnu comme un « oui » à 91 % de confiance, et la règle des deux incompréhensions ne se déclenchait presque jamais.
+
+### Sécurité
+
+- Mots de passe hachés avec argon2id, jeton JWT portant le rôle, vérifié sur chaque route REST et à la connexion WebSocket.
+- Pour suivre une commande, les actions Rasa reçoivent un jeton de 2 minutes limité à la lecture des commandes du client ; toutes les autres routes le refusent.
+- Le jeton passé dans l'URL du WebSocket est masqué dans les journaux d'uvicorn.
+- Dans l'image Docker, nginx limite la connexion à 5 tentatives par minute et par adresse IP.
+
+### Tests et qualité
+
+310 tests Pytest couvrent le backend (machine à états, bus, abonnés, WebSocket, parcours de bout en bout), 55 tests couvrent les actions Rasa et 76 tests Vitest couvrent le frontend. Les 14 scénarios de dialogue de `rasa test core` passent. Les tests ne tournent pas en intégration continue : ils sont lancés à la main.
+
+</TechDetails>
+
+## Limites
+
+<Limitations />
+
+## Preuves
+
+- [Dépôt GitHub](https://github.com/rommy-dev/customer-support-chatbot)
+- [Machine à états](https://github.com/rommy-dev/customer-support-chatbot/blob/main/backend/app/domain/state_machine.py)
+- [Catalogue des événements](https://github.com/rommy-dev/customer-support-chatbot/blob/main/docs/conception/evenements.md)
+- [Évaluation du modèle Rasa](https://github.com/rommy-dev/customer-support-chatbot/blob/main/docs/tests/test-rasa.md)
+- [Tests du backend](https://github.com/rommy-dev/customer-support-chatbot/tree/main/backend/tests)
+
+## Contact
+
+<ContactBlock />
