@@ -1,0 +1,148 @@
+---
+# English version: text fields only. Technical fields (tech, URLs, images, order) come from ../tsenako.mdx.
+description: "For an online shop's customer service: an assistant answers common questions and tracks orders, then hands over to a human agent with the full history, in real time."
+audience: "Customers of an online shop, customer service agents and an administrator (fictional shop in Madagascar)."
+problem: "Customer service mostly gets the same questions (delivery, payment, order tracking), but a stuck customer must be able to reach a human without repeating everything. Simple answers need to be automated, the system has to know when the assistant does not understand, and every exchange has to be traceable."
+outcome: "Master's (M1) academic project: complete application that runs locally with Docker Compose, 441 passing automated tests, no real users."
+status: "Delivered"
+period: "November–December 2026"
+team: "solo"
+role: "Design (states, events, intents), FastAPI backend, Rasa assistant, React interface, tests and Docker containerization."
+metrics:
+  - label: "passing automated tests (backend, Rasa actions, frontend)"
+    note: "pytest and vitest, run on Dec 10, 2026"
+  - label: "Rasa dialogue scenarios correct"
+    note: "rasa test core, Nov 28, 2026"
+  - value: "0.80"
+    label: "intent F1 score (0.65 before adding training data)"
+    note: "5-fold cross-validation, Nov 28, 2026"
+  - label: "event types published on the bus"
+  - label: "conversation states, with transitions defined in a single table"
+screenshots:
+  - alt: "Agent workspace: availability toggle, queue and a conversation taken over from the assistant, with the order lookup already done by the bot"
+    caption: "The agent takes over the conversation and sees everything the customer told the assistant."
+    date: "December 2026"
+  - alt: "Customer workspace: two misunderstood messages, a request to rephrase, then the handover to an agent"
+    caption: "Two misunderstood messages in a row: the assistant asks to rephrase, then hands over to an agent."
+    date: "December 2026"
+  - alt: "Conversation with the assistant: answer about payment methods, then the status of order CMD-10015"
+    caption: "An answer from the FAQ, then an order looked up by its number."
+    date: "December 2026"
+  - alt: "Admin dashboard: activity, customer service team, share resolved by the assistant, satisfaction, intents and escalation reasons"
+    caption: "Admin dashboard, computed from the demo database."
+    date: "December 2026"
+  - alt: "Timeline of a conversation in the log: each timestamped event with its author and technical type"
+    caption: "Conversation log: every bus event, timestamped, with its author."
+    date: "December 2026"
+  - alt: "Tsenako shop home page with spotlit products on a dark background and the assistant's six topics"
+    caption: "Public storefront of the fictional shop (catalog with no cart or checkout)."
+    date: "December 2026"
+diagram:
+  alt: "The browser calls the FastAPI backend over REST and receives events over WebSocket; the backend publishes to an event bus (log, state machine, assignment, broadcast), writes to SQLite and queries the Rasa server, whose action server reads the FAQ and calls the orders API"
+decisions:
+  - choix: "The backend acts as orchestrator: it calls Rasa, reads the intent and confidence from the tracker, then publishes events on an internal bus that the log, the state machine, agent assignment and the WebSocket broadcast subscribe to."
+    alternatives: "Let the browser talk to the Rasa server directly, and handle escalation inside Rasa actions."
+    raison: "A single entry point for the browser, an escalation rule applied and logged on the server, and new features added as new subscribers without touching the services."
+limitations:
+  - "The 0.80 F1 score is probably a bit optimistic: some of the added examples are similar, and no real customer messages were tested."
+  - "The assistant only understands French and the topics it was built for; it is not generative AI."
+  - "SQLite and an in-memory event bus: the application is designed for a single instance."
+  - "Neither the assistant nor the agents can change or cancel an order inside the application."
+  - "No live demo: the project runs locally, and login rate limiting only exists behind the nginx server in the Docker image."
+---
+
+## Summary
+
+<Summary />
+
+## Overview
+
+<Gallery />
+
+## Problem
+
+An online shop's customer service mostly answers the same questions: delivery times, payment methods, order status. An assistant can handle them, as long as it knows when it does not understand. The customer then needs to reach a human without repeating everything, and the team needs to be able to review what happened in each conversation.
+
+Tsenako ("my market" in Malagasy) is a fictional shop with prices in Ariary, built for the event-driven programming course of my first-year Master's.
+
+## My contribution
+
+Academic project built solo, from November 26 to December 10, 2026 (111 commits excluding merges): design (state machine, event catalog, intents), FastAPI backend, Rasa assistant, React interface for the three roles, tests and Docker containerization.
+
+## Solution
+
+**For customers**
+
+- An assistant that offers six topics (delivery, orders, returns, payment, account, opening hours) and answers from a base of 30 questions and answers in JSON.
+- Order tracking by order number, limited to the signed-in customer's own orders.
+- Handover to an agent on request, on a complaint, or after two misunderstood messages.
+- The conversation resumes on reconnection, past conversations stay readable, and a satisfaction rating is asked at the end.
+
+**For agents**
+
+- An availability toggle and a queue updated live.
+- Automatic assignment to the least busy available agent.
+- The full exchange with the assistant visible before replying.
+
+**For the administrator**
+
+- A dashboard: activity, team performance, share resolved by the assistant, satisfaction, intents and escalation reasons.
+- A filterable log and the timeline of each conversation.
+- Management of agent and administrator accounts.
+
+## Results
+
+<Metrics />
+
+No real usage data: the shop, its customers and its orders are fictional.
+
+## Try it
+
+No live demo: the application runs locally with Docker Compose (`docker compose up --build`, then `http://localhost:5173`). The first build trains the Rasa model and fills a demo database with customer, agent and administrator accounts. The steps and accounts are detailed in the [README](https://github.com/rommy-dev/customer-support-chatbot#lancer-le-projet) (in French).
+
+## Technical details
+
+<TechDetails>
+
+### Key decision and alternatives considered
+
+<KeyDecisions />
+
+### Architecture
+
+<Diagram />
+
+The browser sends its messages over REST and receives everything else over WebSocket. For each message, the backend calls Rasa, reads the intent and confidence from the conversation's tracker, then publishes `nlu.understood` or `nlu.low_confidence` (0.4 threshold). The state machine, subscribed to the bus, applies the transition: a first failure moves the conversation to clarification, a second one puts it in the agent queue. Any transition missing from the table is rejected.
+
+Rasa 3.6 requires Python 3.10 and dependencies that conflict with FastAPI and Pydantic v2: the assistant and the backend are two separate Python projects that only talk over HTTP.
+
+A custom Rasa component added to the pipeline marks a message as not understood when none of its words appear in the training vocabulary. Before it, `qsdfghjk` was recognized as a "yes" with 91% confidence, and the two-failures rule almost never fired.
+
+### Security
+
+- Passwords hashed with argon2id, JWT carrying the role, checked on every REST route and when the WebSocket connects.
+- To look up an order, Rasa actions receive a 2-minute token limited to reading the customer's own orders; every other route rejects it.
+- The token passed in the WebSocket URL is masked in uvicorn's logs.
+- In the Docker image, nginx limits login to 5 attempts per minute per IP address.
+
+### Testing and quality
+
+310 Pytest tests cover the backend (state machine, bus, subscribers, WebSocket, end-to-end flows), 55 tests cover the Rasa actions and 76 Vitest tests cover the frontend. All 14 dialogue scenarios of `rasa test core` pass. Tests do not run in continuous integration: they are run by hand.
+
+</TechDetails>
+
+## Limitations
+
+<Limitations />
+
+## Proof
+
+- [GitHub repository](https://github.com/rommy-dev/customer-support-chatbot)
+- [State machine](https://github.com/rommy-dev/customer-support-chatbot/blob/main/backend/app/domain/state_machine.py)
+- [Event catalog](https://github.com/rommy-dev/customer-support-chatbot/blob/main/docs/conception/evenements.md) (in French)
+- [Rasa model evaluation](https://github.com/rommy-dev/customer-support-chatbot/blob/main/docs/tests/test-rasa.md) (in French)
+- [Backend tests](https://github.com/rommy-dev/customer-support-chatbot/tree/main/backend/tests)
+
+## Contact
+
+<ContactBlock />
