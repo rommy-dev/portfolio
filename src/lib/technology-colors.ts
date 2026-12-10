@@ -3,6 +3,7 @@ const DEFAULT_TECHNOLOGY_COLOR = 'bg-surface text-foreground-muted border-border
 export const TECHNOLOGY_COLORS: Record<string, string> = {
   'API Platform': 'bg-orange-500/10 text-orange-500 border-orange-500/20',
   Bootstrap: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
+  Celery: 'bg-lime-600/10 text-lime-600 border-lime-600/20',
   'C/C++': 'bg-gray-500/10 text-gray-500 border-gray-500/20',
   Docker: 'bg-blue-600/10 text-blue-600 border-blue-600/20',
   FastAPI: 'bg-teal-500/10 text-teal-500 border-teal-500/20',
@@ -20,6 +21,7 @@ export const TECHNOLOGY_COLORS: Record<string, string> = {
   Python: 'bg-blue-200/10 text-blue-700 border-blue-200/20',
   Rasa: 'bg-violet-600/10 text-violet-600 border-violet-600/20',
   Railway: 'bg-violet-500/10 text-violet-500 border-violet-500/20',
+  Redis: 'bg-red-600/10 text-red-600 border-red-600/20',
   React: 'bg-sky-500/10 text-sky-500 border-sky-500/20',
   Render: 'bg-cyan-500/10 text-cyan-500 border-cyan-500/20',
   'Socket.io': 'bg-gray-500/10 text-foreground-muted border-border',

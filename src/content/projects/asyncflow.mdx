@@ -1,0 +1,171 @@
+---
+title: "AsyncFlow"
+description: "Une API qui reçoit un fichier, répond tout de suite et le fait traiter en arrière-plan par des workers, avec reprise sur erreur, stockage S3 et suivi en temps réel par WebSocket."
+audience: "Développeurs backend et équipes qui doivent lancer des traitements longs (images, documents, rapports) sans bloquer leur API."
+problem: "Un traitement long dans une requête HTTP bloque le client et finit en timeout. Il faut répondre tout de suite, confier le travail à des workers, reprendre les erreurs passagères sans relancer celles qui ne passeront jamais, et prévenir le client quand le résultat est prêt."
+outcome: "Projet personnel : API complète qui se lance en local avec Docker Compose (6 services), 73 tests automatisés vérifiés à chaque pull request par GitHub Actions, aucun utilisateur réel."
+tech: ["Python", "FastAPI", "Celery", "Redis", "PostgreSQL", "Docker"]
+hosting: ["Local (Docker Compose)"]
+category: "Backend"
+year: "2026"
+status: "Livré"
+period: "juillet–décembre 2026"
+context: "personnel"
+team: "seul"
+role: "Conception, API FastAPI, tâches Celery et pipeline, stockage S3, WebSocket, tests, CI et conteneurisation Docker."
+access: "code"
+githubUrl: "https://github.com/rommy-dev/asyncflow"
+demoUrl: null
+demoLabel: null
+coldStartNotice: null
+demoAccount: null
+metrics:
+  - value: "73"
+    label: "tests automatisés qui passent (API, accès, tâches, stockage, pipeline, WebSocket)"
+    source: "https://github.com/rommy-dev/asyncflow/tree/main/tests"
+    note: "pytest, exécuté le 10/12/2026"
+  - value: "12"
+    label: "routes, dont une WebSocket de suivi en temps réel"
+    source: "https://github.com/rommy-dev/asyncflow/tree/main/app/api/routes"
+  - value: "4"
+    label: "étapes du pipeline d'une image, dont deux en parallèle"
+    source: "https://github.com/rommy-dev/asyncflow/blob/main/app/tasks/image_tasks.py"
+  - value: "3"
+    label: "nouvelles tentatives au plus, avec délai croissant, pour une erreur d'entrée-sortie"
+    source: "https://github.com/rommy-dev/asyncflow/blob/main/app/tasks/base.py"
+  - value: "6"
+    label: "services Docker Compose (API, worker, Redis, PostgreSQL, SeaweedFS, Flower)"
+    source: "https://github.com/rommy-dev/asyncflow/blob/main/docker-compose.yml"
+screenshots:
+  - src: "/projects/asyncflow/screenshots/screenshot-1.webp"
+    alt: "Historique des tâches dans Flower : traitements de texte, de CSV et étapes inspect, resize, thumbnail et finalize du pipeline d'image, toutes en succès, avec leur durée"
+    caption: "Les tâches vues par Flower : chaque étape du pipeline d'image apparaît comme une tâche Celery distincte."
+    date: "décembre 2026"
+  - src: "/projects/asyncflow/screenshots/screenshot-2.webp"
+    alt: "Documentation OpenAPI générée par FastAPI : routes health, auth et files, bouton Authorize et cadenas sur les routes protégées"
+    caption: "Documentation interactive de l'API, générée par FastAPI ; les routes à cadenas exigent un jeton."
+    date: "décembre 2026"
+  - src: "/projects/asyncflow/screenshots/screenshot-3.webp"
+    alt: "Vue d'ensemble des workers dans Flower : un worker en ligne, 18 tâches réussies, aucune en échec"
+    caption: "Supervision des workers : un worker en ligne, 18 tâches traitées sans échec."
+    date: "décembre 2026"
+cover: "/projects/asyncflow/screenshots/screenshot-1.webp"
+diagram:
+  src: "/projects/asyncflow/architecture.svg"
+  alt: "Le client appelle l'API FastAPI en HTTP et suit son fichier par WebSocket ; l'API dépose les tâches dans Redis, le worker Celery les exécute et publie les changements d'état que l'API relaie ; l'API et le worker lisent et écrivent dans PostgreSQL et dans SeaweedFS (API S3), d'où le client télécharge le résultat par URL présignée ; Flower surveille Redis"
+decisions:
+  - choix: "Une interface Storage avec deux implémentations (disque local et API S3), et SeaweedFS en local."
+    alternatives: "Un dossier partagé entre l'API et le worker ; Amazon S3 ; MinIO."
+    raison: "Sans volume commun, l'API et les workers pourraient tourner sur des machines différentes. SeaweedFS est open source et tient dans un conteneur ; Amazon S3 n'est pas gratuit dans la durée et le dépôt communautaire de MinIO est archivé."
+  - choix: "Suivi en temps réel par WebSocket : le worker publie chaque changement d'état sur Redis pub/sub, l'API s'abonne avant de lire l'état en base et relit la base après 15 s sans message."
+    alternatives: "Interroger GET /files/{id}/result en boucle côté client."
+    raison: "Le client est prévenu dès que l'état change, sans requêtes inutiles. S'abonner avant de lire évite de perdre un changement entre les deux, et la relecture compense un message pub/sub perdu, que Redis ne rejoue pas."
+  - choix: "Ne reprendre que les erreurs d'entrée-sortie (3 tentatives, délai croissant) ; un fichier absent ou une image illisible échoue tout de suite."
+    alternatives: "Reprendre toutes les erreurs, ou aucune."
+    raison: "Un fichier corrompu le restera : le relancer occupe un worker pour rien et retarde l'erreur que le client attend."
+limitations:
+  - "La configuration Docker Compose est faite pour le développement : rechargement automatique de l'API, PostgreSQL et Redis exposés sans chiffrement."
+  - "Flower n'a pas de mot de passe ; il n'écoute que sur 127.0.0.1."
+  - "La compatibilité avec Amazon S3 n'a pas été testée, seulement SeaweedFS."
+  - "Si le stockage est arrêté, un envoi répond par une erreur 500 au lieu d'un message explicite."
+  - "Les jetons expirent après 30 minutes, sans renouvellement, et il n'y a pas d'interface web : l'API s'utilise avec curl ou depuis /docs."
+featured: false
+listed: true
+order: 5
+---
+
+## Résumé
+
+<Summary />
+
+## Aperçu
+
+<Gallery />
+
+## Problème
+
+Redimensionner une image ou analyser un gros CSV peut prendre plusieurs secondes. Si l'API fait ce travail pendant la requête, le client attend, la connexion peut expirer et un pic d'envois bloque tout le serveur.
+
+AsyncFlow sépare les deux : l'API enregistre le fichier, répond aussitôt avec son identifiant, et des workers font le traitement de leur côté. Le client suit l'avancement en direct et récupère le résultat quand il est prêt.
+
+## Ma contribution
+
+Projet personnel réalisé seul, de juillet à décembre 2026, en huit sprints documentés : conception, API FastAPI, modèles et migrations, tâches Celery et pipeline d'image, stockage S3, authentification, WebSocket, tests, CI GitHub Actions et conteneurisation Docker.
+
+## Solution
+
+**Traitement en arrière-plan**
+
+- Statistiques sur les fichiers texte et CSV, redimensionnement et miniature pour les images JPEG et PNG.
+- Pour une image, un pipeline en quatre étapes : `inspect`, puis `resize` et `thumbnail` en parallèle, puis `finalize`. L'état de chaque étape se consulte avec `GET /files/{id}/steps`.
+- Les erreurs passagères sont reprises avec un délai croissant ; les erreurs définitives font échouer le job tout de suite, avec un message lisible.
+
+**Suivi et résultats**
+
+- Un WebSocket par fichier envoie `pending`, `processing`, puis `done` ou `failed`, et se ferme à la fin du traitement.
+- Le résultat se télécharge par une URL présignée valable 5 minutes, sans passer par l'API.
+
+**Accès et supervision**
+
+- Comptes utilisateurs, mots de passe hachés avec Argon2, jeton JWT ; chaque utilisateur ne voit que ses fichiers.
+- Flower affiche les workers, les tâches et la file d'attente.
+
+## Résultats
+
+<Metrics />
+
+Pas de données d'usage réel : le projet sert à démontrer l'architecture, il n'est pas déployé.
+
+## Essayer
+
+Pas de démo en ligne : l'API se lance en local avec Docker Compose (`docker compose up -d --build`, puis la migration Alembic). La documentation interactive est alors sur `http://localhost:8000/docs` et Flower sur `http://localhost:5555`. Les étapes et des exemples `curl` sont dans le [README](https://github.com/rommy-dev/asyncflow#démarrage-rapide).
+
+## Détails techniques
+
+<TechDetails>
+
+### Décisions clés et alternatives écartées
+
+<KeyDecisions />
+
+### Architecture
+
+<Diagram />
+
+À l'envoi, l'API enregistre le fichier dans le stockage, crée le job en base et dépose la tâche dans Redis, puis répond `201` avec l'identifiant du fichier. Le worker récupère la tâche, lit le fichier dans le stockage, écrit le résultat et met à jour le job dans PostgreSQL.
+
+Les étapes du pipeline d'image sont assemblées avec `chain` et `group` de Celery. Chaque étape a sa propre ligne dans la table `job_steps` : `resize` et `thumbnail` tournent en même temps sans jamais écrire la même ligne. Si une étape échoue, le job passe en `failed` et les suivantes ne démarrent pas.
+
+La logique de traitement est dans les services ; les tâches Celery ne font que l'appeler. Les services se testent sans broker, et les tâches avec `task_always_eager`.
+
+Le stockage S3 a deux adresses : une interne, pour l'API et le worker dans Docker, et une publique, pour le client. L'adresse fait partie de la signature d'une URL présignée : signée avec l'adresse interne, elle serait inutilisable depuis l'extérieur.
+
+### Sécurité
+
+- Mots de passe hachés avec Argon2, jeton JWT (HS256) valable 30 minutes.
+- Le fichier d'un autre utilisateur renvoie 404 et non 403, pour ne pas révéler qu'il existe.
+- Le jeton du WebSocket est envoyé dans le premier message et non dans l'URL, pour ne pas finir dans les logs.
+- Les fichiers reçus sont renommés avec un UUID : ni collision, ni chemin injecté par le nom d'origine.
+
+### Tests et qualité
+
+73 tests Pytest couvrent l'API, l'authentification et le contrôle d'accès, les tâches et leurs reprises, le stockage, le pipeline et le WebSocket. Ils tournent sur SQLite en mémoire, sans Docker, Redis ni SeaweedFS. GitHub Actions vérifie le formatage et le lint (Ruff) puis lance les tests à chaque push sur `develop` et à chaque pull request.
+
+</TechDetails>
+
+## Limites
+
+<Limitations />
+
+## Preuves
+
+- [Dépôt GitHub](https://github.com/rommy-dev/asyncflow)
+- [Pipeline d'image](https://github.com/rommy-dev/asyncflow/blob/main/app/tasks/image_tasks.py)
+- [Route WebSocket de suivi](https://github.com/rommy-dev/asyncflow/blob/main/app/api/routes/file_events.py)
+- [Note de décision sur le stockage objet](https://github.com/rommy-dev/asyncflow/blob/main/docs/adr/0001-stockage-objet.md)
+- [Récapitulatif des huit sprints](https://github.com/rommy-dev/asyncflow/blob/main/docs/sprint.md)
+- [Tests](https://github.com/rommy-dev/asyncflow/tree/main/tests)
+
+## Contact
+
+<ContactBlock />
